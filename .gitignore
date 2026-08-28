@@ -1,0 +1,9 @@
+# PlatformIO
+.pio/
+.vscode/
+
+# Enthaelt WLAN-, Cowboy-, HVV- und Tankerkoenig-Zugangsdaten.
+# Vorlage: data/config.example.json
+data/config.json
+
+.DS_Store

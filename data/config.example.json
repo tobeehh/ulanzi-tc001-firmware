@@ -1,0 +1,68 @@
+{
+  "wifi_ssid": "",
+  "wifi_password": "",
+  "hostname": "ulanzi",
+
+  "cowboy": {
+    "email": "",
+    "password": "",
+    "range_at_100_km": 50
+  },
+
+  "weather": {
+    "lat": 53.5511,
+    "lon": 9.9937,
+    "name": "Hamburg"
+  },
+
+  "hvv": {
+    "gti_user": "",
+    "gti_password": "",
+    "stations": [
+      { "station_id": "Master:9910910", "display_name": "Hauptbahnhof", "max_departures": 5 }
+    ]
+  },
+
+  "waste": {
+    "hn_id": "",
+    "address_hint": "",
+    "max_entries": 5
+  },
+
+  "fuel": {
+    "api_key": "",
+    "lat": 53.5511,
+    "lon": 9.9937,
+    "radius_km": 3,
+    "fuel_type": "e10",
+    "max_stations": 5
+  },
+
+  "pegel": {
+    "station_uuids": ["d488c5cc-4de9-4631-8ce1-0db0e700b546"],
+    "station_names": ["St. Pauli"]
+  },
+
+  "pollen": {
+    "partregion_id": 12,
+    "region_name": "Hamburg"
+  },
+
+  "panel": {
+    "brightness": 80,
+    "min_brightness": 8,
+    "auto_brightness": true,
+    "ldr_gamma": 0.6,
+    "ldr_scale": 2600,
+    "app_seconds": 8,
+    "auto_rotate": true
+  },
+
+  "sensors": {
+    "battery_ratio": 1.79,
+    "temp_offset": -12,
+    "hum_offset": 0
+  },
+
+  "apps_off": []
+}

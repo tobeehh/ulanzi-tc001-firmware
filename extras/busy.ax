@@ -1,0 +1,242 @@
+# @name    Busy
+# @desc    Busy-Bar-Status mit Animationen an den Tastenpositionen
+# @version 1.1
+# @config  cal     select "Betrieb"              default=einmessen options=einmessen,normal help="Einmessen: Leuchtspalte wandert, Taste druecken wenn sie darunter steht"
+# @config  tBusy   text   "Text BUSY"           default="BUSY" maxlen=8
+# @config  tCall   text   "Text CALL"           default="CALL" maxlen=8
+# @config  tFocus  text   "Text FOKUS"          default="FOKUS" maxlen=8
+# @config  cBusy   color  "Farbe BUSY"          default=#FF1400
+# @config  cCall   color  "Farbe CALL"          default=#FF00A0
+# @config  cFocus  color  "Farbe FOKUS"         default=#0080FF
+# @config  cFree   color  "Farbe FREI"          default=#00C000
+# @config  autoOff number "Auto-Aus"            default=0 min=0 max=240 unit=min help="0 = laeuft bis zum Tastendruck"
+# @config  beep    bool   "Ton bei Tastendruck" default=false
+# @config  hints   bool   "Tastenmarker oben"   default=true
+
+class Busy
+  var col, lab, lx, bx
+  var sel, act, el, lim
+  var pt, px, pc, pk, pd
+  var vis, ts, tx, tc, hnt
+  var cm, got
+
+  def init()
+    var w = width()
+    self.col = [store.get("cFree"), store.get("cBusy"), store.get("cCall"), store.get("cFocus")]
+    self.lab = ["FREI", store.get("tBusy"), store.get("tCall"), store.get("tFocus")]
+    self.lx = []
+    for i : 0 .. 3
+      self.lx.push((w - text_ink_width(self.lab[i])) / 2)
+    end
+    # Ankerspalten: links/rechts eingemessen, Mitte sitzt fest auf der Panelmitte
+    self.bx = [store.get("bl", 11), w / 2, store.get("br", 20)]
+    self.cm = store.get("cal") == "einmessen"
+    self.got = 0
+    if self.cm self.bx = [-1, w / 2, -1] end
+    self.lim = store.get("autoOff") * 60
+    self.hnt = store.get("hints")
+    self.tc = settings.get("textColor")
+    if self.tc == nil self.tc = 0xFFFFFF end
+    self.sel = store.get("sel", 1)
+    self.act = store.get("act", false)
+    self.el = store.get("el", 0)
+    self.pt = -9999
+    self.px = w / 2
+    self.pc = self.col[1]
+    self.pk = 0
+    self.pd = 0
+    self.vis = false
+    self.ts = "--"
+    self.tx = 0
+  end
+
+  # Farbe abdunkeln, f = 0..255
+  def dim(c, f)
+    if f >= 255 return c end
+    if f <= 0 return 0 end
+    return (((((c >> 16) & 0xFF) * f) / 255) << 16) | (((((c >> 8) & 0xFF) * f) / 255) << 8) | (((c & 0xFF) * f) / 255)
+  end
+
+  # laeuft ~1x/s, auch wenn die App nicht sichtbar ist: hier die Arbeit, nie in draw()
+  def loop()
+    var seen = self.vis
+    self.vis = false
+    # Beim Einmessen und bei aktivem Status haelt die App das Panel
+    if self.cm || self.act
+      if !seen rotation.show() else rotation.pause() end
+    end
+    if self.act
+      self.el += 1
+      if self.lim > 0 && self.el >= self.lim
+        self.act = false
+        self.el = 0
+        self.pt = now_ms()
+        self.px = self.bx[1]
+        self.pc = self.col[0]
+        self.pk = 1
+        rotation.resume()
+        store.set("act", false)
+        store.set("el", 0)
+        notify({"text": self.lab[0], "textColor": self.col[0]})
+      end
+    end
+    if self.act
+      var s = self.lim > 0 ? self.lim - self.el : self.el
+      var mm = s / 60
+      var ss = s % 60
+      self.ts = str(mm) + (ss < 10 ? ":0" : ":") + str(ss)
+      if self.el % 15 == 0 store.set("el", self.el) end
+    else
+      var hh = hour()
+      if hh < 0
+        self.ts = "--"
+      else
+        var mi = minute()
+        self.ts = str(hh) + (mi < 10 ? ":0" : ":") + str(mi)
+      end
+    end
+    self.tx = (width() - text_ink_width(self.ts)) / 2
+  end
+
+  def on_button(b)
+    var i = b == "left" ? 0 : (b == "right" ? 2 : 1)
+    self.pt = now_ms()
+    if self.cm
+      # Einmessen: die Spalte, die gerade leuchtet, gehoert zu dieser Taste.
+      # Die Mitteltaste wird nicht erfasst, sie liegt per Definition auf der Panelmitte.
+      if i != 1 && self.bx[i] < 0
+        self.bx[i] = (now_ms() / 350) % width()
+        self.got += 1
+        store.set(i == 0 ? "bl" : "br", self.bx[i])
+        log("Taste " + b + " = Spalte " + str(self.bx[i]))
+      end
+      rotation.show()
+      return
+    end
+    self.px = self.bx[i]
+    if i == 1
+      self.pk = 1
+      self.pd = 0
+      self.act = !self.act
+      self.el = 0
+      if self.act rotation.pause() else rotation.resume() end
+      store.set("act", self.act)
+      store.set("el", 0)
+    else
+      var d = i == 0 ? -1 : 1
+      self.pk = 0
+      self.pd = d
+      self.sel += d
+      if self.sel > 3 self.sel = 1 end
+      if self.sel < 1 self.sel = 3 end
+      store.set("sel", self.sel)
+      # linke/rechte Taste rotiert weiter - App sofort zurueckholen
+      if self.act rotation.show() end
+    end
+    self.pc = self.col[self.act ? self.sel : 0]
+    if store.get("beep") && !sound.playing()
+      sound.rtttl(self.pk == 1 ? "b:d=32,o=6,b=210:c,g" : "b:d=32,o=6,b=210:e")
+    end
+  end
+
+  def draw()
+    self.vis = true
+    clear()
+    var w = width()
+    var h = height()
+    var t = now_ms()
+    var age = t - self.pt
+    # Dreieckswelle als Atem, spart den math-Import
+    var p = t % 2400
+    var br = 60 + ((p < 1200 ? p : 2400 - p) * 120) / 1200
+
+    if self.cm
+      # Einmessen: Suchspalte wandert, erfasste Tasten stehen gruen
+      var done = self.got >= 2
+      if !done
+        var s = (t / 350) % w
+        for y : 0 .. h - 1
+          pixel(s, y, 0xB0B0B0)
+        end
+      end
+      for y : 0 .. h - 1
+        pixel(self.bx[1], y, 0x003040)
+      end
+      for i : 0 .. 2
+        if i != 1 && self.bx[i] >= 0
+          var g = done ? self.dim(0x00FF00, br + 60) : 0x00A000
+          for y : 0 .. h - 1
+            pixel(self.bx[i], y, g)
+          end
+        end
+      end
+      return
+    end
+
+    var m = self.act ? self.sel : 0
+    var c = self.col[m]
+
+    if self.act
+      var eb = br
+      if m == 2
+        var q = t % 2000
+        eb = (q < 170 || (q > 290 && q < 460)) ? 235 : 45
+      elif m == 3
+        eb = 85
+      end
+      var bc = self.dim(c, eb)
+      rect_fill(0, 1, 4, h - 2, bc)
+      rect_fill(w - 4, 1, 4, h - 2, bc)
+
+      # Label und Restzeit im Wechsel, Label faehrt aus der gedrueckten Taste ein
+      if (t / 3000) % 2 == 0
+        var off = 0
+        if self.pd != 0 && age < 320 off = (self.pd * (320 - age) * 14) / 320 end
+        text(self.lx[m] + off, 6, self.lab[m], c)
+      else
+        text(self.tx, 6, self.ts, self.dim(c, 205))
+      end
+
+      if self.lim > 0
+        rect_fill(0, h - 1, ((self.lim - self.el) * w) / self.lim, 1, self.dim(c, 190))
+      else
+        pixel((t / 120) % w, h - 1, self.dim(c, 150))
+      end
+    else
+      # FREI: die Uhrzeit als sinnvoller Ruhebildschirm, gruene Kanten als Statuszeichen
+      var bc = self.dim(self.col[0], 75)
+      rect_fill(0, 2, 2, 4, bc)
+      rect_fill(w - 2, 2, 2, 4, bc)
+      text(self.tx, 6, self.ts, self.tc)
+    end
+
+    # Tastenmarker in Zeile 0, genau ueber den eingemessenen Tastenspalten
+    if self.hnt
+      var pv = self.sel - 1
+      if pv < 1 pv = 3 end
+      var nx = self.sel + 1
+      if nx > 3 nx = 1 end
+      # der Steg zwischen den Tasten: am Geraet ist es ein durchgehender Streifen
+      for x : self.bx[0] + 1 .. self.bx[2] - 1
+        pixel(x, 0, 0x0A0A0A)
+      end
+      pixel(self.bx[0], 0, self.dim(self.col[pv], 130))
+      pixel(self.bx[2], 0, self.dim(self.col[nx], 130))
+      pixel(self.bx[1], 0, self.dim(self.act ? self.col[0] : self.col[self.sel], br + 60))
+    end
+
+    # Druckanimation: geht immer von der Spalte der gedrueckten Taste aus
+    if age >= 0 && age < 520
+      var f = 255 - (age * 255) / 520
+      if self.pk == 1
+        var hw = self.act ? (age * w) / 520 : ((520 - age) * w) / 520
+        rect_fill(self.px - hw, 1, hw * 2, h - 2, self.dim(self.pc, f / 2))
+      end
+      var r = (age * 13) / 520
+      circle(self.px, 0, r, self.dim(self.pc, f))
+      circle(self.px, 0, r + 1, self.dim(self.pc, f / 3))
+    end
+  end
+end
+
+return Busy()

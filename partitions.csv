@@ -1,0 +1,10 @@
+# 4 MB Flash (ESP32-WROOM-32D im TC001): 2x OTA a 1,875 MB + 192 kB LittleFS.
+# Das e-Ink-Binary ist 1,44 MB - ohne GxEPD2 und NimBLE bleibt hier Luft.
+# Name,     Type, SubType,  Offset,   Size
+nvs,        data, nvs,      0x9000,   0x5000
+otadata,    data, ota,      0xE000,   0x2000
+app0,       app,  ota_0,    0x10000,  0x1E0000
+app1,       app,  ota_1,    0x1F0000, 0x1E0000
+# Das Label MUSS "spiffs" sein: LittleFS.begin() der Arduino-Bibliothek
+# sucht genau diesen Namen, sonst "partition spiffs could not be found".
+spiffs,     data, spiffs,   0x3D0000, 0x30000
